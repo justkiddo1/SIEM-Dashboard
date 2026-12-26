@@ -43,7 +43,7 @@ export default async function AlertDetailPage({ params }: Props) {
 
       <div className="card">
         <h2>Xử lý alert</h2>
-        <StatusButtons alertId={alert.id} current={alert.status} />
+        <StatusButtons alertId={alert.id} current={alert.status} note={alert.note} />
       </div>
 
       <div className="card">

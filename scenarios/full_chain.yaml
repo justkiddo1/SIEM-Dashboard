@@ -1,0 +1,15 @@
+id: full_chain
+src_ip: 203.0.113.50
+steps:
+  - {source: netanal, event_type: port_scan_burst, severity: high, message: Quét cổng}
+  - source: auth
+    event_type: ssh_failed_login
+    host: web01
+    delay_seconds: 60
+    count: 20
+    interval_seconds: 2
+    users: [root, admin, test, oracle, ubuntu, git]
+    severity: 30
+    message: Đăng nhập thất bại
+  - {source: auth, event_type: ssh_login_success, host: web01, users: [root], delay_seconds: 5, message: Đăng nhập thành công}
+  - {source: dlp, event_type: credit_card, host: web01, src_ip: null, delay_seconds: 600, severity: critical, message: Phát hiện số thẻ trong file}

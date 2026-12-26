@@ -9,8 +9,9 @@ from siem.models import severity_label
 from siem.parsers import load_source, source_names
 from siem.correlate import run_rule
 from siem.rules import RuleError, load_rules
+from siem.simulate import load_scenario
 
-DEFAULT_DB = "siem_db"
+DEFAULT_DB = "siem.db"
 DEFAULT_RULES = "rules"
 
 def _add_inputs(p: argparse.ArgumentParser) -> None:
@@ -40,6 +41,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--db", default=DEFAULT_DB, help=f"đường dẫn database (mặc định {DEFAULT_DB})")
     p.add_argument("--rules", default=DEFAULT_RULES,
                    help=f"thư mục chứa luật YAML (mặc định {DEFAULT_RULES})")
+
+    p = sub.add_parser("simulate", help="nạp một kịch bản tấn công giả lập (sau đó chạy detect)")
+    p.add_argument("scenario", help="file YAML, vd scenarios/full_chain.yaml")
+    p.add_argument("--db", default="demo.db", help="database (mặc định demo.db, tách khỏi dữ liệu thật)")
 
     p = sub.add_parser("serve", help="chạy API cho dashboard")
     p.add_argument("--db", default=DEFAULT_DB, help=f"đường dẫn database (mặc định {DEFAULT_DB})")
@@ -187,6 +192,19 @@ def cmd_alerts(args) -> int:
         conn.close()
     return 0
 
+def cmd_simulate(args) -> int:
+    path = Path(args.scenario)
+    if not path.exists():
+        print(f"Error: path does not exist: {path}", file=sys.stderr)
+        return 2
+    events = load_scenario(path, datetime.now(timezone.utc).timestamp() - 3600)
+    conn = db.connect(args.db)
+    try:
+        print(f"siem: {db.insert_events(conn, events)} simulated events -> {args.db}")
+    finally:
+        conn.close()
+    return 0
+
 def cmd_serve(args) -> int:
     path = Path(args.db)
     if not path.exists():
@@ -198,7 +216,7 @@ def cmd_serve(args) -> int:
     return 0
 
 COMMANDS = {"summary": cmd_summary, "load": cmd_load, "stats": cmd_stats,
-            "detect": cmd_detect, "alerts": cmd_alerts, "serve": cmd_serve}
+            "detect": cmd_detect, "alerts": cmd_alerts, "simulate": cmd_simulate, "serve": cmd_serve}
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)

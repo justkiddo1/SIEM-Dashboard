@@ -38,7 +38,8 @@ SCHEMA = """
         last_ts REAL NOT NULL,
         event_count INTEGER NOT NULL,
         event_ids TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'new'
+        status TEXT NOT NULL DEFAULT 'new',
+        note TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_alerts_rule ON alerts(rule_id);
     CREATE INDEX IF NOT EXISTS idx_alerts_entity ON alerts(entity);
@@ -56,6 +57,9 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row # truy cập cột theo tên: row["ts"]
     conn.execute("PRAGMA journal_mode=WAL") # đọc và ghi không chặn nhau (API đọc khi đang nạp)
     conn.executescript(SCHEMA)
+    # database tạo từ bản cũ chưa có cột note -> thêm vào, không mất dữ liệu
+    if "note" not in {r["name"] for r in conn.execute("PRAGMA table_info(alerts)")}:
+        conn.execute("ALTER TABLE alerts ADD COLUMN note TEXT NOT NULL DEFAULT ''")
     return conn
 
 def insert_events(conn: sqlite3.Connection, events: Iterable[Event]) -> int:
@@ -242,12 +246,14 @@ def get_alert(conn: sqlite3.Connection, alert_id: str) -> dict | None:
     return None if r is None else _alert_row(r)
 
 
-def set_alert_status(conn: sqlite3.Connection, alert_id: str, status: str) -> bool:
-    """Đổi trạng thái alert. Trả False nếu không có alert đó."""
+def set_alert_status(conn: sqlite3.Connection, alert_id: str, status: str,
+                     note: str | None = None) -> bool:
+    """Đổi trạng thái (và ghi chú, nếu có) của alert. Trả False nếu không có alert đó."""
     if status not in ALERT_STATUSES:
         raise ValueError(f"invalid status {status!r}; allowed: {list(ALERT_STATUSES)}")
     with conn:
-        cur = conn.execute("UPDATE alerts SET status = ? WHERE id = ?", [status, alert_id])
+        cur = conn.execute("UPDATE alerts SET status = ?, note = COALESCE(?, note) WHERE id = ?",
+                           [status, note, alert_id])
     return cur.rowcount > 0
 
 

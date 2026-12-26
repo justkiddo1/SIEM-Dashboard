@@ -13,7 +13,7 @@ def matches(event: Event, match: dict) -> bool:
         value = getattr(event, column)
         if not (value in wanted if isinstance(wanted, list) else value == wanted):
             return False
-    return Rule
+    return True
 
 def find_bursts(events: list[Event], threshold: int, window: float) -> list[list[Event]]:
     """Threshold: >= `threshold` event trong `window` giây. `events` đã sắp xếp theo thời gian.
@@ -35,6 +35,30 @@ def find_bursts(events: list[Event], threshold: int, window: float) -> list[list
             bursts.append(open_burst)
             open_burst = None
         if len(recent) >= threshold:
+            open_burst = list(recent)
+    if open_burst is not None:
+        bursts.append(open_burst)
+    return bursts
+
+def find_distinct(events: list[Event], field: str, threshold: int, window: float) -> list[list[Event]]:
+    """Aggregation: >= `threshold` giá trị KHÁC NHAU của `field` trong `window` giây."""
+    bursts: list[list[Event]] = []
+    recent: deque[Event] = deque()
+    open_burst: list[Event] | None = None
+    for ev in events:
+        if getattr(ev, field) is None:
+            continue
+        if open_burst is not None:
+            if ev.ts - open_burst[-1].ts <= window:
+                open_burst.append(ev)
+                continue
+            bursts.append(open_burst)
+            open_burst = None
+            recent.clear()  # event đã báo rồi thì không tính lại
+        recent.append(ev)
+        while ev.ts - recent[0].ts > window:
+            recent.popleft()
+        if len({getattr(e, field) for e in recent}) >= threshold:
             open_burst = list(recent)
     if open_burst is not None:
         bursts.append(open_burst)
@@ -83,6 +107,8 @@ def run_rule(conn: sqlite3.Connection, rule: Rule) -> list[Alert]:
     for entity, evs in by_entity.items():
         if rule.type == "threshold":
             groups = find_bursts(evs, rule.steps[0].count, rule.window_seconds)
+        elif rule.type == "aggregation":
+            groups = find_distinct(evs, rule.distinct, rule.steps[0].count, rule.window_seconds)
         else:
             groups = find_sequences(evs, rule.steps, rule.window_seconds)
         for group in groups:

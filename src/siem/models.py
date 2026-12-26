@@ -6,7 +6,7 @@ from typing import Any
 # nên phải quy về một thang để so sánh và sắp xếp được.
 SEVERITY_BY_NAME = {"info": 10, "low": 25, "medium": 50, "high": 75, "critical": 100}
 DEFAULT_SEVERITY = 50 # giá trị lạ/thiếu thì nhận mức trung bình
-ALERT_STATUSES = ("new", "investigating", "resolved", "false_positive")
+ALERT_STATUSES = ("new", "acknowledged", "investigating", "resolved", "false_positive")
 
 def severity_to_int(value: Any) -> int:
     """Chuỗi ('high') hoặc số (80) -> số nguyên 0-100."""

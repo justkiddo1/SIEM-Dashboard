@@ -2,7 +2,7 @@ import build from "next/dist/build";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
-export const ALERT_STATUSES = ["new", "investigating", "resolved", "false_positive"] as const;
+export const ALERT_STATUSES = ["new", "acknowledged", "investigating", "resolved", "false_positive"] as const;
 export type AlertStatus = (typeof ALERT_STATUSES)[number];
 
 export type CountRow = {value: string | number; n: number};
@@ -35,6 +35,7 @@ export type Alert = {
     last_time: string;
     event_count: number;
     status: AlertStatus;
+    note: string;
 };
 
 

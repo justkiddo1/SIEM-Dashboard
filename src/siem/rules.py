@@ -13,7 +13,9 @@ COMMON_KEYS = {"id", "title","type","severity","mitre","group_by","window_second
 ALLOWED_KEYS = {
     "threshold": COMMON_KEYS | {"match", "threshold"},
     "sequence": COMMON_KEYS | {"steps"},
+    "aggregation": COMMON_KEYS | {"match", "threshold", "distinct"},
 }
+DISTINCT_KEYS = {"user", "src_ip", "host", "event_type"}
 STEP_KEYS = {"match", "count"}
 
 class RuleError(ValueError):
@@ -33,7 +35,8 @@ class Rule:
     mitre: str | None
     group_by: str
     window_seconds: int
-    steps: tuple[Step, ...] # threshold: đúng 1 bước, count = ngưỡng
+    steps: tuple[Step, ...] # threshold/aggregation: đúng 1 bước, count = ngưỡng
+    distinct: str | None = None # aggregation: trường cần đếm giá trị khác nhau
 
 def _fail(origin: str, message: str):
     raise RuleError(f"{origin}: {message}")
@@ -65,9 +68,13 @@ def parse_rule(data: dict, origin: str = "<rule>") -> Rule:
         _fail(origin, f"group_by must be one of {sorted(GROUPABLE_KEYS)}, got {data['group_by']!r}")
     window = _positive_int(data["window_seconds"], "window_seconds", origin)
 
-    if kind == "threshold":
+    distinct = data.get("distinct")
+    if kind == "aggregation" and distinct not in DISTINCT_KEYS:
+        _fail(origin, f"distinct must be one of {sorted(DISTINCT_KEYS)}, got {distinct!r}")
+
+    if kind in ("threshold", "aggregation"):
         if "match" not in data or "threshold" not in data:
-            _fail(origin, "a threshold rule needs 'match' and 'threshold'")
+            _fail(origin, "a threshold/aggregation rule needs 'match' and 'threshold'")
         steps = (Step(_parse_match(data["match"], origin),
                     _positive_int(data["threshold"], "threshold", origin)),)
 
@@ -85,7 +92,8 @@ def parse_rule(data: dict, origin: str = "<rule>") -> Rule:
         steps = tuple(parsed)
     return Rule(id=str(data["id"]), title=str(data["title"]), type=kind,
                 severity=severity_to_int(data.get("severity")), mitre=data.get("mitre"),
-                group_by=data["group_by"], window_seconds=window, steps=steps)
+                group_by=data["group_by"], window_seconds=window, steps=steps,
+                distinct=distinct)
 
 def load_rules(directory: str | Path) -> list[Rule]:
     """Đọc mọi file *.yaml / *.yml trong thư mục."""

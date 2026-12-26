@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from siem import db
 from siem.models import ALERT_STATUSES, severity_label
@@ -52,6 +52,7 @@ def event_filters(
 
 class AlertStatusUpdate(BaseModel):
     status: str
+    note: str | None = Field(None, max_length=2000)
 
 def create_app(db_path: str | Path = "siem.db", origins: list[str] | None = None) -> FastAPI:
     path=Path(db_path)
@@ -133,7 +134,7 @@ def create_app(db_path: str | Path = "siem.db", origins: list[str] | None = None
             raise HTTPException(status_code=422,
                                 detail=f"status must be one of {list(ALERT_STATUSES)}")
         with open_db() as conn:
-            if not db.set_alert_status(conn, alert_id, body.status):
+            if not db.set_alert_status(conn, alert_id, body.status, body.note):
                 raise HTTPException(status_code=404, detail="alert not found")
             return _alert_out(db.get_alert(conn, alert_id))
 

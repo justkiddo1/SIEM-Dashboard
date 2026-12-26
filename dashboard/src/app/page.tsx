@@ -16,7 +16,7 @@ export default async function Overview() {
     apiGet<Paged<Alert>>("/api/alerts", { limit: 8 }),
   ]);
   const open = stats.alerts_by_status
-    .filter((r) => r.value === "new" || r.value === "investigating")
+    .filter((r) => r.value === "new" || r.value === "acknowledged" || r.value === "investigating")
     .reduce((sum, r) => sum + r.n, 0);
 
   return (

@@ -1,0 +1,12 @@
+id: ssh_compromise_then_sensitive_data
+title: Đăng nhập sau brute force, rồi phát hiện dữ liệu nhạy cảm trên cùng máy
+type: sequence
+severity: 100
+mitre: T1005
+group_by: host
+window_seconds: 86400
+steps:
+  - match: {event_type: ssh_failed_login}
+    count: 10
+  - match: {event_type: ssh_login_success}
+  - match: {source: dlp}
