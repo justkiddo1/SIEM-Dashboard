@@ -1,0 +1,10 @@
+id: ssh_bruteforce
+title: SSH brute force (nhiều lần đăng nhập thất bại trong thời gian ngắn)
+type: threshold
+severity: 70
+mitre: T1110
+group_by: src_ip
+window_seconds: 60
+threshold: 10
+match:
+  event_type: ssh_failed_login

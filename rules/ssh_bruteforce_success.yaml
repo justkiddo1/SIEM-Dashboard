@@ -1,0 +1,11 @@
+id: ssh_bruteforce_success
+title: Đăng nhập SSH thành công ngay sau brute force (nghi tài khoản bị chiếm)
+type: sequence
+severity: 95
+mitre: T1110
+group_by: src_ip
+window_seconds: 600
+steps:
+  - match: {event_type: ssh_failed_login}
+    count: 10
+  - match: {event_type: ssh_login_success}

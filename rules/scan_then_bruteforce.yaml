@@ -1,0 +1,11 @@
+id: scan_then_bruteforce
+title: Quét cổng rồi brute force SSH từ cùng một IP
+type: sequence
+severity: 85
+mitre: T1595
+group_by: src_ip
+window_seconds: 86400
+steps:
+  - match: {source: netanal, event_type: port_scan_burst}
+  - match: {event_type: ssh_failed_login}
+    count: 10
