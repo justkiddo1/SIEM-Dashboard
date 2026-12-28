@@ -122,10 +122,43 @@ def parse_auth_line(line: str, year: int) -> Event | None:
         extra=extra,
     )
 
+# ----------------------------------------------------------------- honeypot
+def parse_honeypot(obj: dict) -> Event:
+    """Một event của honeypot (export_ndjson.py) -> Event."""
+    data = obj.get("service_data") or {}
+    tags = obj.get("tags") or []
+    techniques = [t for t in tags if t.startswith("T")]
+    kind = obj["event_type"]                      # vd "command.input"
+    service = obj["service_type"]
+
+    if "T1105" in techniques:                     # tải công cụ từ ngoài vào
+        severity, mitre = 75, "T1105"
+    else:
+        severity = 25 if kind in ("connect", "disconnect") else 50
+        mitre = techniques[0] if techniques else None
+
+    detail = data.get("command") or data.get("username") or ""
+    return Event(
+        id=obj["id"],
+        ts=iso_to_epoch(obj["timestamp"]),
+        source="honeypot",
+        # tiền tố riêng: honeypot nhận mọi mật khẩu, không được tính là ssh_login_success
+        event_type="honeypot_" + kind.replace(".", "_"),
+        severity=severity,
+        message=f"{service} {kind} from {obj['source_ip']} {detail}".strip(),
+        src_ip=obj["source_ip"],
+        host=obj.get("sensor_id"),
+        user=data.get("username"),
+        mitre=mitre,
+        extra={"service": service, "session_id": obj.get("session_id"),
+               "techniques": techniques},
+    )
+
 Parser = Callable[[dict], Event]
 PARSERS: dict[str, Parser] = {
     "netanal": parse_netanal,
-    "dlp": parse_dlp
+    "dlp": parse_dlp,
+    "honeypot": parse_honeypot,
 }
 
 # Nguồn dạng văn bản thô (không phải JSON): hàm nhận (dòng, năm)
